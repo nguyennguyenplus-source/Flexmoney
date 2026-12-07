@@ -2000,15 +2000,16 @@
 
   <script>
     const CATEGORIES = [
-      { id: 'Ăn uống', icon: 'utensils' },
-      { id: 'Đi lại', icon: 'car' },
-      { id: 'Mua sắm', icon: 'shopping-bag' },
-      { id: 'Nhà ở', icon: 'home' },
-      { id: 'Giải trí', icon: 'gamepad-2' },
-      { id: 'Sức khỏe', icon: 'heart-pulse' },
-      { id: 'Tiền vào', icon: 'arrow-down-left' },
-      { id: 'Rút tiền', icon: 'banknote' },
-      { id: 'Nộp tiền', icon: 'arrow-up-right' }
+      { id: 'Ăn uống', label: 'Food & Drink', icon: 'utensils' },
+      { id: 'Đi lại', label: 'Transport', icon: 'car' },
+      { id: 'Mua sắm', label: 'Shopping', icon: 'shopping-bag' },
+      { id: 'Nhà ở', label: 'Housing', icon: 'home' },
+      { id: 'Giải trí', label: 'Entertainment', icon: 'gamepad-2' },
+      { id: 'Sức khỏe', label: 'Health', icon: 'heart-pulse' },
+      { id: 'Học tập & Công việc', label: 'Work & Study', icon: 'briefcase' },
+      { id: 'Tiền vào', label: 'Income', icon: 'arrow-down-left' },
+      { id: 'Rút tiền', label: 'Withdraw', icon: 'banknote' },
+      { id: 'Nộp tiền', label: 'Deposit', icon: 'arrow-up-right' }
     ];
 
     const METHODS = [
@@ -2193,7 +2194,7 @@
       const bankBalance = store.initialBank - bankSpent + bankIn;
       const expTx = tx.filter(isExpense);
       const uniqueDays = new Set(expTx.map((t) => t.day)).size || 1;
-      const cats = ['Ăn uống', 'Nhà ở', 'Đi lại', 'Mua sắm', 'Giải trí', 'Sức khỏe'].map((name) => {
+      const cats = ['Ăn uống', 'Nhà ở', 'Đi lại', 'Mua sắm', 'Giải trí', 'Sức khỏe', 'Học tập & Công việc'].map((name) => {
         const list = tx.filter((t) => t.category === name);
         const amount = list.reduce((s, t) => s + t.amount, 0);
         return { name, amount, ratio: totalSpent ? amount / totalSpent : 0, count: list.length };
@@ -2232,7 +2233,7 @@
         categories: cats,
         budgets: store.budgets || {
           monthlyLimit: 0,
-          categoryLimits: { 'Ăn uống': 0, 'Nhà ở': 0, 'Đi lại': 0, 'Mua sắm': 0, 'Giải trí': 0, 'Sức khỏe': 0 }
+          categoryLimits: { 'Ăn uống': 0, 'Nhà ở': 0, 'Đi lại': 0, 'Mua sắm': 0, 'Giải trí': 0, 'Sức khỏe': 0, 'Học tập & Công việc': 0 }
         },
         prevMonth: {
           sheetName: 'Chi tiêu Tháng 9',
@@ -2356,9 +2357,28 @@
       refreshIcons();
     }
 
+    function getActiveCategories() {
+      const list = [...CATEGORIES];
+      const known = new Set(list.map((c) => c.id));
+      const fromSheet = (appState && Array.isArray(appState.availableCategories)) ? appState.availableCategories : [];
+      fromSheet.forEach((name) => {
+        const clean = String(name || '').trim();
+        if (clean && !known.has(clean)) {
+          list.push({ id: clean, label: clean, icon: 'tag' });
+          known.add(clean);
+        }
+      });
+      return list;
+    }
+
+    function getCategoryLabel(cat) {
+      const found = CATEGORIES.find((c) => c.id === cat);
+      return found ? found.label : (cat || '');
+    }
+
     function getCategoryIcon(cat) {
       const found = CATEGORIES.find((c) => c.id === cat);
-      return found ? found.icon : 'circle-dot';
+      return found ? found.icon : 'tag';
     }
 
     function isIncomeOrTransfer(tx) {
@@ -2382,7 +2402,7 @@
           <div class="tx-main">
             <div class="tx-title">${escapeHtml(tx.title)}</div>
             <div class="tx-meta">
-              <span>${escapeHtml(tx.category)}</span>
+              <span>${escapeHtml(getCategoryLabel(tx.category))}</span>
               ${tx.note ? `<span>• ${escapeHtml(tx.note)}</span>` : ''}
             </div>
           </div>
@@ -2428,11 +2448,14 @@
     function renderHistory() {
       if (!appState) return;
       const filterRow = document.getElementById('historyFilterRow');
-      const filterNames = ['Tất cả', ...CATEGORIES.map((c) => c.id)];
-      filterRow.innerHTML = filterNames
+      const filterItems = [
+        { id: 'Tất cả', label: 'All' },
+        ...getActiveCategories().map((c) => ({ id: c.id, label: c.label }))
+      ];
+      filterRow.innerHTML = filterItems
         .map(
-          (name) =>
-            `<button class="filter-chip ${historyCategoryFilter === name ? 'active' : ''}" onclick="setHistoryFilter('${name}')">${name}</button>`
+          (item) =>
+            `<button class="filter-chip ${historyCategoryFilter === item.id ? 'active' : ''}" onclick="setHistoryFilter('${escapeHtml(item.id)}')">${escapeHtml(item.label)}</button>`
         )
         .join('');
 
@@ -2704,7 +2727,7 @@
               <div class="cat-bar-top">
                 <span class="cat-bar-name">
                   <i data-lucide="${getCategoryIcon(c.name)}" style="width:15px;height:15px;color:var(--ink-2);"></i>
-                  ${escapeHtml(c.name)}
+                  ${escapeHtml(getCategoryLabel(c.name))}
                   <span style="font-weight:500;color:var(--ink-3);font-size:12px;">(${c.count})</span>
                 </span>
                 <span class="tabular" style="font-weight:700;">${rightLabel}</span>
@@ -2749,11 +2772,11 @@
 
     // Modal & Form helpers
     function renderFormSelectors() {
-      document.getElementById('categoryGrid').innerHTML = CATEGORIES.map(
+      document.getElementById('categoryGrid').innerHTML = getActiveCategories().map(
         (c) => `
-        <button type="button" class="cat-chip ${formCategory === c.id ? 'selected' : ''}" onclick="selectCategory('${c.id}')">
+        <button type="button" class="cat-chip ${formCategory === c.id ? 'selected' : ''}" onclick="selectCategory('${escapeHtml(c.id)}')">
           <i data-lucide="${c.icon}" style="width:15px;height:15px;flex-shrink:0;"></i>
-          <span>${c.id}</span>
+          <span>${escapeHtml(c.label)}</span>
         </button>
       `
       ).join('');
@@ -2883,6 +2906,7 @@
         else if (/(điện|nước|trọ|phòng|nhà|wifi)/.test(low)) formCategory = 'Nhà ở';
         else if (/(phim|game|cầu lông|billiard)/.test(low)) formCategory = 'Giải trí';
         else if (/(shopee|tiki|mua|áo|quần|sữa tắm|nước giặt)/.test(low)) formCategory = 'Mua sắm';
+        else if (/(sách|vở|bút|khóa học|học|tài liệu|in ấn|work|study|chatgpt|claude|cursor|domain|server|vps|phần mềm)/.test(low)) formCategory = 'Học tập & Công việc';
       }
       renderFormSelectors();
     }
@@ -3062,14 +3086,15 @@
       }
       const cLimit = Number((b.categoryLimits && b.categoryLimits[catName]) || 0);
       const catObj = (state.categories || []).find((c) => c.name === catName);
+      const catLabel = getCategoryLabel(catName);
       if (cLimit > 0 && catObj && catObj.amount >= cLimit) {
-        return `Cảnh báo: "${catName}" đã vượt hạn mức (${Math.round((catObj.amount / cLimit) * 100)}%)!`;
+        return `Cảnh báo: "${catLabel}" đã vượt hạn mức (${Math.round((catObj.amount / cLimit) * 100)}%)!`;
       }
       if (mLimit > 0 && spent / mLimit >= 0.8) {
         return `Lưu ý: Đã dùng ${Math.round((spent / mLimit) * 100)}% ngân sách tháng`;
       }
       if (cLimit > 0 && catObj && catObj.amount / cLimit >= 0.8) {
-        return `Lưu ý: "${catName}" đã dùng ${Math.round((catObj.amount / cLimit) * 100)}% hạn mức`;
+        return `Lưu ý: "${catLabel}" đã dùng ${Math.round((catObj.amount / cLimit) * 100)}% hạn mức`;
       }
       return '';
     }
@@ -3077,13 +3102,15 @@
     function openBudgetModal() {
       const b = (appState && appState.budgets) || { monthlyLimit: 0, categoryLimits: {} };
       document.getElementById('budgetMonthlyInput').value = b.monthlyLimit > 0 ? Number(b.monthlyLimit).toLocaleString('vi-VN') : '';
-      const catNames = ['Ăn uống', 'Nhà ở', 'Đi lại', 'Mua sắm', 'Giải trí', 'Sức khỏe'];
+      const catNames = getActiveCategories()
+        .map((c) => c.id)
+        .filter((id) => id !== 'Tiền vào' && id !== 'Rút tiền' && id !== 'Nộp tiền');
       document.getElementById('budgetCategoryInputs').innerHTML = catNames
         .map((name) => {
           const val = (b.categoryLimits && b.categoryLimits[name]) || 0;
           return `
             <div>
-              <label class="field-label">${escapeHtml(name)}</label>
+              <label class="field-label">${escapeHtml(getCategoryLabel(name))}</label>
               <input data-cat-budget="${escapeHtml(name)}" class="text-input tabular" type="text" inputmode="numeric" placeholder="0" value="${val > 0 ? Number(val).toLocaleString('vi-VN') : ''}" oninput="formatAmountInput(this)" />
             </div>
           `;
